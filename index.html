@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexusGuard · Painel de Monitoramento</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#121a2e; --panel2:#0f1628; --border:#1f2a44;
+    --text:#e6ebf5; --muted:#8a96b0; --cyan:#22d3ee; --green:#34d399;
+    --amber:#fbbf24; --red:#f87171; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 24px;border-bottom:1px solid var(--border);background:var(--panel2)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:.3px}
+  .brand .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;color:#0b1020;font-weight:900}
+  .brand small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+  .spacer{flex:1}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid var(--border);background:var(--panel)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+  .dot.off{background:var(--red)}
+  .dot.warn{background:var(--amber)}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .seg button{background:var(--panel);color:var(--muted);border:0;padding:6px 12px;cursor:pointer;font:inherit}
+  .seg button.active{background:var(--cyan);color:#0b1020;font-weight:600}
+  input,select{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font:inherit}
+  input[type=text]{width:240px}
+  .btn{background:var(--cyan);color:#0b1020;border:0;border-radius:8px;padding:6px 14px;font-weight:600;cursor:pointer;font:inherit}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  main{display:grid;grid-template-columns:240px 1fr 320px;gap:16px;padding:16px 24px}
+  @media (max-width:1200px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px}
+  .card h3{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .hosts{display:flex;flex-direction:column;gap:6px}
+  .host{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;border:1px solid transparent;cursor:pointer;background:var(--panel2)}
+  .host:hover{border-color:var(--border)}
+  .host.sel{border-color:var(--cyan)}
+  .host .name{flex:1;font-weight:600;font-size:13px}
+  .host .val{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+  .center{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media (max-width:800px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi .label{font-size:12px;color:var(--muted)}
+  .kpi .value{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0}
+  .kpi .sub{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .bar{height:4px;background:var(--panel2);border-radius:4px;margin-top:8px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:var(--cyan);transition:width .4s}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:900px){.charts{grid-template-columns:1fr}}
+  .chart canvas{width:100%;height:170px;display:block}
+  .legend{display:flex;gap:12px;font-size:11px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400}
+  .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;padding:6px 4px;border-bottom:1px solid var(--border)}
+  td{padding:6px 4px;border-bottom:1px solid var(--panel2);font-variant-numeric:tabular-nums}
+  td.num,th.num{text-align:right}
+  .side{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .rule{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:10px}
+  .rule input{width:64px}
+  .alerts{display:flex;flex-direction:column;gap:6px;max-height:380px;overflow:auto}
+  .alert{padding:8px 10px;border-radius:8px;background:var(--panel2);border-left:3px solid var(--red);font-size:13px}
+  .alert.ok{border-left-color:var(--green)}
+  .alert.info{border-left-color:var(--amber)}
+  .alert time{display:block;font-size:11px;color:var(--muted)}
+  .empty{color:var(--muted);font-size:13px;padding:8px 0}
+  pre{background:var(--panel2);border-radius:8px;padding:10px;font-size:11.5px;overflow:auto;color:#c9d4ea}
+  details summary{cursor:pointer;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.8px;font-weight:600}
+  details[open] summary{margin-bottom:10px}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+  .red{color:var(--red)} .amber{color:var(--amber)} .green{color:var(--green)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">N</div><div>NexusGuard<small>Telemetria e monitoramento em tempo real</small></div></div>
+  <span class="pill"><span class="dot" id="connDot"></span><span id="connText">—</span></span>
+  <div class="spacer"></div>
+  <div class="controls">
+    <div class="seg" id="modeSeg">
+      <button data-mode="demo" class="active">Modo demo</button>
+      <button data-mode="live">Servidor</button>
+    </div>
+    <input type="text" id="wsUrl" value="ws://localhost:8080/ws" aria-label="URL do WebSocket" disabled>
+    <button class="btn" id="connectBtn" disabled>Conectar</button>
+    <select id="windowSel" aria-label="Janela de tempo">
+      <option value="60">Último 1 min</option>
+      <option value="300">Últimos 5 min</option>
+      <option value="600">Últimos 10 min</option>
+    </select>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h3>Máquinas <span id="hostCount"></span></h3>
+    <div class="hosts" id="hosts"><div class="empty">Aguardando agentes…</div></div>
+  </section>
+
+  <section class="center">
+    <div class="kpis">
+      <div class="card kpi"><div class="label">CPU</div><div class="value" id="kCpu">—</div><div class="sub" id="kCpuSub">load —</div><div class="bar"><i id="bCpu" style="width:0"></i></div></div>
+      <div class="card kpi"><div class="label">Memória</div><div class="value" id="kMem">—</div><div class="sub" id="kMemSub">—</div><div class="bar"><i id="bMem" style="width:0"></i></div></div>
+      <div class="card kpi"><div class="label">Disco</div><div class="value" id="kDisk">—</div><div class="sub" id="kDiskSub">—</div><div class="bar"><i id="bDisk" style="width:0"></i></div></div>
+      <div class="card kpi"><div class="label">Rede</div><div class="value" id="kNet">—</div><div class="sub" id="kNetSub">—</div><div class="bar"><i id="bNet" style="width:0"></i></div></div>
+    </div>
+
+    <div class="charts">
+      <div class="card chart"><h3>CPU (%) <span class="legend"><span><i style="background:var(--cyan)"></i>uso</span><span><i style="background:var(--red)"></i>limite do alerta</span></span></h3><canvas id="cCpu"></canvas></div>
+      <div class="card chart"><h3>Memória (%) <span class="legend"><span><i style="background:var(--violet)"></i>em uso</span></span></h3><canvas id="cMem"></canvas></div>
+      <div class="card chart"><h3>Rede (KB/s) <span class="legend"><span><i style="background:var(--green)"></i>recebido</span><span><i style="background:var(--amber)"></i>enviado</span></span></h3><canvas id="cNet"></canvas></div>
+      <div class="card chart"><h3>Disco (IOPS) <span class="legend"><span><i style="background:var(--cyan)"></i>leitura</span><span><i style="background:var(--violet)"></i>escrita</span></span></h3><canvas id="cDisk"></canvas></div>
+    </div>
+
+    <div class="card">
+      <h3>Top 5 processos <span id="procHost" style="text-transform:none;letter-spacing:0"></span></h3>
+      <table><thead><tr><th>Processo</th><th class="num">CPU %</th><th class="num">Memória</th></tr></thead><tbody id="procs"><tr><td colspan="3" class="empty">—</td></tr></tbody></table>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="card">
+      <h3>Alertas <span id="alertCount"></span></h3>
+      <div class="rule">CPU média &gt; <input type="number" id="thr" value="85" min="1" max="100">% nos últimos
+        <select id="ruleWin"><option value="30">30 s</option><option value="60">1 min</option><option value="180">3 min</option></select>
+      </div>
+      <div class="alerts" id="alerts"><div class="empty">Nenhum alerta disparado.</div></div>
+    </div>
+    <div class="card">
+      <details>
+        <summary>Formato da mensagem (JSON)</summary>
+        <pre id="schema"></pre>
+        <p class="note">Cada agente envia uma mensagem por segundo. O painel aceita um objeto por mensagem ou um array de objetos.</p>
+        <p class="note">No GitHub Pages (HTTPS), use <code>wss://</code> para servidores remotos. <code>ws://localhost</code> funciona para testes locais.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+// ================= Estado =================
+const MAX_KEEP_MS = 10 * 60 * 1000;   // guarda até 10 min por máquina
+const OFFLINE_MS = 5000;              // sem mensagem há 5 s => offline
+const state = {
+  mode: "demo", ws: null, wsRetry: null, connected: false,
+  hosts: new Map(), selected: null, windowSec: 60,
+  rule: { threshold: 85, windowSec: 30 }, alerts: []
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (v, d = 0) => (v == null || isNaN(v)) ? "—" : Number(v).toFixed(d);
+const hhmmss = t => new Date(t).toLocaleTimeString("pt-BR");
+
+const EXAMPLE = {
+  host: "srv-web-01", ts: 1733160000000,
+  cpu: { total: 42.1, load: [1.21, 0.98, 0.75] },
+  mem: { total_mb: 16384, used_mb: 9120, swap_used_mb: 128 },
+  disk: { used_pct: 61.2, read_iops: 120, write_iops: 85 },
+  net: { rx_kbps: 340.5, tx_kbps: 118.2, errors: 0 },
+  procs: [{ name: "nginx", cpu: 12.3, mem_mb: 210 }, { name: "node", cpu: 8.1, mem_mb: 512 }]
+};
+$("schema").textContent = JSON.stringify(EXAMPLE, null, 2);
+
+// ================= Ingestão =================
+function ingest(msg) {
+  if (!msg || typeof msg.host !== "string" || !msg.cpu) return;
+  const ts = Number(msg.ts) || Date.now();
+  let h = state.hosts.get(msg.host);
+  if (!h) {
+    h = { name: msg.host, last: null, lastSeen: 0, alerting: false,
+          s: { cpu: [], mem: [], rx: [], tx: [], rd: [], wr: [] } };
+    state.hosts.set(msg.host, h);
+    if (!state.selected) state.selected = msg.host;
+  }
+  h.last = msg; h.lastSeen = Date.now();
+  const memPct = msg.mem && msg.mem.total_mb ? 100 * msg.mem.used_mb / msg.mem.total_mb : null;
+  push(h.s.cpu, ts, msg.cpu.total);
+  push(h.s.mem, ts, memPct);
+  push(h.s.rx, ts, msg.net?.rx_kbps);
+  push(h.s.tx, ts, msg.net?.tx_kbps);
+  push(h.s.rd, ts, msg.disk?.read_iops);
+  push(h.s.wr, ts, msg.disk?.write_iops);
+  evaluateAlert(h, ts);
+}
+function push(arr, t, v) {
+  if (v == null || isNaN(v)) return;
+  arr.push({ t, v: Number(v) });
+  const cut = t - MAX_KEEP_MS;
+  while (arr.length && arr[0].t < cut) arr.shift();
+}
+
+// ================= Motor de alertas (janela deslizante) =================
+function evaluateAlert(h, now) {
+  const { threshold, windowSec } = state.rule;
+  const from = now - windowSec * 1000;
+  const pts = h.s.cpu.filter(p => p.t >= from);
+  if (pts.length < windowSec * 0.8) return; // precisa de janela quase cheia
+  const avg = pts.reduce((a, p) => a + p.v, 0) / pts.length;
+  if (avg > threshold && !h.alerting) {
+    h.alerting = true;
+    addAlert("crit", h.name, `CPU média ${fmt(avg, 1)}% acima de ${threshold}% nos últimos ${windowSec} s`);
+  } else if (avg <= threshold && h.alerting) {
+    h.alerting = false;
+    addAlert("ok", h.name, `CPU normalizada (média ${fmt(avg, 1)}%)`);
+  }
+}
+function addAlert(level, host, text) {
+  state.alerts.unshift({ level, host, text, t: Date.now() });
+  state.alerts = state.alerts.slice(0, 50);
+}
+
+// ================= Gráficos (canvas, sem dependências) =================
+function drawChart(canvas, series, opts) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, hgt = canvas.clientHeight;
+  if (canvas.width !== w * dpr || canvas.height !== hgt * dpr) { canvas.width = w * dpr; canvas.height = hgt * dpr; }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, hgt);
+  const padL = 40, padR = 8, padT = 8, padB = 20;
+  const pw = w - padL - padR, ph = hgt - padT - padB;
+  const now = Date.now(), t0 = now - state.windowSec * 1000;
+  let max = opts.max;
+  if (max == null) {
+    max = 1;
+    series.forEach(s => s.data.forEach(p => { if (p.t >= t0 && p.v > max) max = p.v; }));
+    max = niceMax(max * 1.15);
+  }
+  const x = t => padL + (t - t0) / (now - t0) * pw;
+  const y = v => padT + ph - Math.min(v, max) / max * ph;
+  // grade
+  ctx.font = "11px system-ui, sans-serif"; ctx.fillStyle = "#8a96b0"; ctx.strokeStyle = "#1f2a44"; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4, yy = Math.round(y(v)) + .5;
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+    ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(fmt(v, 0), padL - 6, yy);
+  }
+  ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  ctx.fillText(`-${state.windowSec >= 120 ? state.windowSec / 60 + " min" : state.windowSec + " s"}`, padL, hgt - 4);
+  ctx.textAlign = "right"; ctx.fillText("agora", w - padR, hgt - 4);
+  // linha de limite
+  if (opts.threshold != null) {
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = "#f87171";
+    const yy = Math.round(y(opts.threshold)) + .5;
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke(); ctx.restore();
+  }
+  // séries
+  series.forEach(s => {
+    const pts = s.data.filter(p => p.t >= t0 - 2000);
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(x(p.t), y(p.v)) : ctx.moveTo(x(p.t), y(p.v)));
+    if (s.fill) {
+      ctx.lineTo(x(pts[pts.length - 1].t), padT + ph); ctx.lineTo(x(pts[0].t), padT + ph); ctx.closePath();
+      ctx.fillStyle = s.color + "22"; ctx.fill();
+      ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(x(p.t), y(p.v)) : ctx.moveTo(x(p.t), y(p.v)));
+    }
+    ctx.strokeStyle = s.color; ctx.lineWidth = 1.8; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.restore();
+  });
+  if (!series.some(s => s.data.length)) {
+    ctx.textAlign = "center"; ctx.fillStyle = "#8a96b0"; ctx.fillText("Sem dados", padL + pw / 2, padT + ph / 2);
+  }
+}
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
+
+// ================= Renderização =================
+const levelClass = (v, warn, crit) => v >= crit ? "red" : v >= warn ? "amber" : "";
+function render() {
+  const now = Date.now();
+  // lista de máquinas
+  const list = [...state.hosts.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const online = list.filter(h => now - h.lastSeen < OFFLINE_MS).length;
+  $("hostCount").textContent = list.length ? `${online}/${list.length} online` : "";
+  $("hosts").innerHTML = list.length ? list.map(h => {
+    const off = now - h.lastSeen >= OFFLINE_MS;
+    const dot = off ? "off" : h.alerting ? "warn" : "on";
+    const val = off ? `offline há ${Math.round((now - h.lastSeen) / 1000)} s` : `CPU ${fmt(h.last.cpu.total, 0)}%`;
+    return `<div class="host ${h.name === state.selected ? "sel" : ""}" data-host="${esc(h.name)}">
+      <span class="dot ${dot}"></span><span class="name">${esc(h.name)}</span><span class="val">${val}</span></div>`;
+  }).join("") : `<div class="empty">Aguardando agentes…</div>`;
+
+  const h = state.hosts.get(state.selected);
+  const m = h && h.last;
+  if (m) {
+    const cpu = m.cpu.total;
+    const memPct = m.mem ? 100 * m.mem.used_mb / m.mem.total_mb : null;
+    const disk = m.disk?.used_pct, rx = m.net?.rx_kbps || 0, tx = m.net?.tx_kbps || 0;
+    setKpi("kCpu", "bCpu", cpu, `${fmt(cpu, 1)}%`, levelClass(cpu, 70, state.rule.threshold));
+    $("kCpuSub").textContent = m.cpu.load ? `load ${m.cpu.load.map(v => fmt(v, 2)).join(" · ")}` : "";
+    setKpi("kMem", "bMem", memPct, `${fmt(memPct, 1)}%`, levelClass(memPct, 75, 90));
+    $("kMemSub").textContent = m.mem ? `${fmt(m.mem.used_mb / 1024, 1)} de ${fmt(m.mem.total_mb / 1024, 1)} GB · swap ${fmt(m.mem.swap_used_mb, 0)} MB` : "";
+    setKpi("kDisk", "bDisk", disk, `${fmt(disk, 1)}%`, levelClass(disk, 80, 92));
+    $("kDiskSub").textContent = m.disk ? `${fmt(m.disk.read_iops)} leit. · ${fmt(m.disk.write_iops)} escr. IOPS` : "";
+    const tot = rx + tx;
+    setKpi("kNet", "bNet", Math.min(100, tot / 20), tot >= 1024 ? `${fmt(tot / 1024, 1)} MB/s` : `${fmt(tot, 0)} KB/s`, "");
+    $("kNetSub").textContent = `↓ ${fmt(rx, 0)} · ↑ ${fmt(tx, 0)} KB/s · ${fmt(m.net?.errors || 0)} erros`;
+    $("procHost").textContent = h.name;
+    const procs = (m.procs || []).slice().sort((a, b) => b.cpu - a.cpu).slice(0, 5);
+    $("procs").innerHTML = procs.length ? procs.map(p =>
+      `<tr><td>${esc(p.name)}</td><td class="num">${fmt(p.cpu, 1)}</td><td class="num">${fmt(p.mem_mb, 0)} MB</td></tr>`).join("")
+      : `<tr><td colspan="3" class="empty">Sem dados de processos</td></tr>`;
+  }
+  const S = h ? h.s : { cpu: [], mem: [], rx: [], tx: [], rd: [], wr: [] };
+  drawChart($("cCpu"), [{ data: S.cpu, color: "#22d3ee", fill: true }], { max: 100, threshold: state.rule.threshold });
+  drawChart($("cMem"), [{ data: S.mem, color: "#a78bfa", fill: true }], { max: 100 });
+  drawChart($("cNet"), [{ data: S.rx, color: "#34d399" }, { data: S.tx, color: "#fbbf24" }], {});
+  drawChart($("cDisk"), [{ data: S.rd, color: "#22d3ee" }, { data: S.wr, color: "#a78bfa" }], {});
+
+  // alertas
+  const active = list.filter(x => x.alerting).length;
+  $("alertCount").innerHTML = active ? `<span class="red">${active} ativo${active > 1 ? "s" : ""}</span>` : "";
+  $("alerts").innerHTML = state.alerts.length ? state.alerts.map(a =>
+    `<div class="alert ${a.level === "ok" ? "ok" : a.level === "info" ? "info" : ""}"><time>${hhmmss(a.t)} · ${esc(a.host)}</time>${esc(a.text)}</div>`).join("")
+    : `<div class="empty">Nenhum alerta disparado.</div>`;
+
+  // status da conexão
+  const dot = $("connDot"), txt = $("connText");
+  if (state.mode === "demo") { dot.className = "dot on"; txt.textContent = "Demo · dados simulados"; }
+  else if (state.connected) { dot.className = "dot on"; txt.textContent = "Conectado ao servidor"; }
+  else { dot.className = "dot off"; txt.textContent = state.ws ? "Reconectando…" : "Desconectado"; }
+}
+function setKpi(id, barId, pct, text, cls) {
+  const el = $(id); el.textContent = text; el.className = "value " + cls;
+  const bar = $(barId); bar.style.width = (pct == null ? 0 : Math.max(0, Math.min(100, pct))) + "%";
+  bar.style.background = cls === "red" ? "var(--red)" : cls === "amber" ? "var(--amber)" : "var(--cyan)";
+}
+
+// ================= Simulador (modo demo) =================
+const demo = { timer: null, hosts: [] };
+function startDemo() {
+  const now = Date.now();
+  demo.hosts = [
+    { name: "srv-web-01", cpu: 35, base: 35, memT: 16384, mem: 0.55, disk: 48, rx: 420, tx: 160, procs: ["nginx", "node", "redis-server", "sshd", "cron"] },
+    { name: "srv-db-01", cpu: 50, base: 50, memT: 32768, mem: 0.72, disk: 71, rx: 220, tx: 380, procs: ["postgres", "postgres: wal", "pgbouncer", "node_exporter", "sshd"] },
+    { name: "srv-api-01", cpu: 28, base: 28, memT: 8192, mem: 0.48, disk: 37, rx: 610, tx: 540, procs: ["python3 (uvicorn)", "gunicorn", "celery", "nginx", "sshd"] },
+    { name: "srv-backup-01", cpu: 12, base: 12, memT: 8192, mem: 0.30, disk: 86, rx: 90, tx: 40, procs: ["rsync", "borg", "gzip", "cron", "sshd"] }
+  ].map(h => ({ ...h, spikeUntil: 0, offUntil: 0 }));
+  // pré-carrega 2 min de histórico para o painel já abrir com gráficos
+  for (let t = now - 120000; t < now; t += 1000) demoTick(t, true);
+  demo.timer = setInterval(() => demoTick(Date.now(), false), 1000);
+  addAlert("info", "sistema", "Modo demo iniciado: 4 agentes simulados enviando métricas a cada 1 s");
+}
+function stopDemo() { clearInterval(demo.timer); demo.timer = null; }
+const rnd = (a, b) => a + Math.random() * (b - a);
+function demoTick(t, warm) {
+  // de vez em quando, um pico de CPU em uma máquina (dispara alerta)
+  if (!warm && Math.random() < 1 / 60) {
+    const h = demo.hosts[Math.floor(Math.random() * 3)];
+    if (h.spikeUntil < t) h.spikeUntil = t + rnd(40, 70) * 1000;
+  }
+  // o servidor de backup cai por alguns segundos de tempos em tempos
+  const bk = demo.hosts[3];
+  if (!warm && Math.random() < 1 / 90 && bk.offUntil < t) bk.offUntil = t + rnd(8, 15) * 1000;
+
+  demo.hosts.forEach(h => {
+    if (h.offUntil > t) return;
+    const target = h.spikeUntil > t ? rnd(90, 98) : h.base + rnd(-8, 12);
+    h.cpu = clamp(h.cpu + (target - h.cpu) * 0.25 + rnd(-3, 3), 1, 100);
+    h.mem = clamp(h.mem + rnd(-0.004, 0.004) + (h.spikeUntil > t ? 0.003 : 0), 0.2, 0.95);
+    h.disk = clamp(h.disk + rnd(-0.01, 0.015), 5, 99);
+    const load = h.cpu / 100 * 4;
+    const procs = h.procs.map((n, i) => ({ name: n, cpu: clamp(h.cpu * [0.45, 0.25, 0.12, 0.05, 0.02][i] * rnd(0.8, 1.2), 0, 100), mem_mb: Math.round(h.memT * h.mem * [0.3, 0.2, 0.1, 0.04, 0.01][i]) }));
+    ingest({
+      host: h.name, ts: t,
+      cpu: { total: h.cpu, load: [load, load * 0.85, load * 0.7] },
+      mem: { total_mb: h.memT, used_mb: Math.round(h.memT * h.mem), swap_used_mb: Math.round(rnd(0, 200)) },
+      disk: { used_pct: h.disk, read_iops: Math.round(rnd(40, 160) * (1 + h.cpu / 100)), write_iops: Math.round(rnd(20, 120) * (1 + h.cpu / 100)) },
+      net: { rx_kbps: h.rx * rnd(0.6, 1.4) * (1 + h.cpu / 150), tx_kbps: h.tx * rnd(0.6, 1.4) * (1 + h.cpu / 150), errors: Math.random() < 0.02 ? 1 : 0 },
+      procs
+    });
+    if (warm) state.hosts.get(h.name).lastSeen = Date.now();
+  });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ================= WebSocket (modo servidor) =================
+function connect() {
+  disconnect();
+  const url = $("wsUrl").value.trim();
+  try { localStorage.setItem("nexusguard.wsUrl", url); } catch (e) {}
+  let ws;
+  try { ws = new WebSocket(url); } catch (e) { addAlert("info", "sistema", "URL de WebSocket inválida: " + url); render(); return; }
+  state.ws = ws;
+  ws.onopen = () => { state.connected = true; addAlert("info", "sistema", "Conectado a " + url); render(); };
+  ws.onmessage = ev => {
+    try { const d = JSON.parse(ev.data); (Array.isArray(d) ? d : [d]).forEach(ingest); }
+    catch (e) { console.warn("Mensagem inválida", e); }
+  };
+  ws.onclose = () => {
+    if (state.ws !== ws) return;
+    if (state.connected) addAlert("info", "sistema", "Conexão perdida, tentando reconectar…");
+    state.connected = false;
+    state.wsRetry = setTimeout(connect, 3000);
+    render();
+  };
+}
+function disconnect() {
+  clearTimeout(state.wsRetry);
+  if (state.ws) { const w = state.ws; state.ws = null; w.close(); }
+  state.connected = false;
+}
+
+// ================= Controles =================
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  $("wsUrl").disabled = $("connectBtn").disabled = mode === "demo";
+  state.hosts.clear(); state.selected = null; state.alerts = [];
+  if (mode === "demo") { disconnect(); startDemo(); }
+  else { stopDemo(); connect(); }
+  render();
+}
+$("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.dataset.mode !== state.mode) setMode(b.dataset.mode); });
+$("connectBtn").addEventListener("click", connect);
+$("wsUrl").addEventListener("keydown", e => { if (e.key === "Enter") connect(); });
+$("windowSel").addEventListener("change", e => { state.windowSec = +e.target.value; render(); });
+$("thr").addEventListener("change", e => { state.rule.threshold = clamp(+e.target.value || 85, 1, 100); render(); });
+$("ruleWin").addEventListener("change", e => { state.rule.windowSec = +e.target.value; });
+$("hosts").addEventListener("click", e => { const el = e.target.closest(".host"); if (el) { state.selected = el.dataset.host; render(); } });
+window.addEventListener("resize", render);
+try { const saved = localStorage.getItem("nexusguard.wsUrl"); if (saved) $("wsUrl").value = saved; } catch (e) {}
+
+// ?ws=wss://servidor/ws na URL abre direto no modo servidor
+const qs = new URLSearchParams(location.search).get("ws");
+if (qs) { $("wsUrl").value = qs; setMode("live"); } else setMode("demo");
+setInterval(render, 1000);
+</script>
+</body>
+</html>
