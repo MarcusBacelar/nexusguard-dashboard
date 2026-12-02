@@ -1,5 +1,9 @@
 # Painel de monitoramento
 
+**Acesse o painel:** https://marcusbacelar.github.io/nexusguard-dashboard/
+
+Projeto principal: NexusGuard (repositório privado da organização CAMPUSCEUB).
+
 Painel web do NexusGuard. Mostra em tempo real as métricas enviadas pelos agentes coletores.
 
 ## Como abrir
